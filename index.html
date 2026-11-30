@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strava Offline Dashboard – analyze your activities privately in the browser</title>
+<meta name="description" content="Load your Strava export and explore routes, personal bests and yearly trends in one HTML file. Nothing is uploaded.">
+<link rel="icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f7fa; --surface:#ffffff; --ink:#0e1a2b; --muted:#53627a; --line:#dbe3ec;
+  --blue:#1e88e5; --blue-d:#1565c0; --run:#e53935; --ride:#fb8c00; --swim:#1e88e5;
+  --hero:#0e1a2b; --hero-ink:#f1f6fc; --hero-muted:#9fb1c9; --grid:rgba(159,177,201,.12);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0a1220; --surface:#111d30; --ink:#eaf1fa; --muted:#9fb1c9; --line:#22324b; --hero:#070d18; color-scheme:dark}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+
+/* nav + hero */
+.hero{background:var(--hero);color:var(--hero-ink);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 70% 40%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 70% 40%,#000 20%,transparent 75%)}
+nav{position:relative;display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;letter-spacing:-.01em}
+.brand img{width:30px;height:30px;border-radius:8px}
+.nav-links{display:flex;gap:26px;font-size:15px;font-weight:500}
+.nav-links a{text-decoration:none;color:var(--hero-muted)}
+.nav-links a:hover{color:#fff}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding:56px 0 96px}
+h1{font-size:clamp(40px,5.6vw,68px);line-height:1.04;font-weight:800;letter-spacing:-.035em}
+.lead{margin-top:22px;max-width:30em;font-size:19px;color:var(--hero-muted)}
+.actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 26px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;transition:transform .15s,background .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--blue);color:#fff;box-shadow:0 10px 30px -8px rgba(30,136,229,.7)}
+.btn-primary:hover{background:#2f98f2}
+.btn-ghost{border:1px solid rgba(159,177,201,.35);color:var(--hero-ink)}
+.btn-ghost:hover{border-color:#fff}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.fine{margin-top:18px;font-size:14px;color:var(--hero-muted)}
+
+/* route visual: the one memorable element */
+.route{position:relative;aspect-ratio:520/430;border:1px solid rgba(159,177,201,.2);border-radius:22px;background:linear-gradient(160deg,rgba(30,136,229,.12),rgba(255,255,255,.02));box-shadow:0 40px 80px -30px rgba(0,0,0,.7)}
+.route svg{position:absolute;inset:0;width:100%;height:100%}
+.trace{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 3.2s cubic-bezier(.6,.1,.2,1) forwards}
+.trace.t2{animation-delay:.5s}.trace.t3{animation-delay:1s}
+@keyframes draw{to{stroke-dashoffset:0}}
+.chip{position:absolute;background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 14px;box-shadow:0 14px 34px -10px rgba(0,0,0,.55);font-size:13px;line-height:1.35}
+.chip b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.chip span{color:var(--muted)}
+.chip.a{left:-18px;bottom:54px;border-left:4px solid var(--run)}
+.chip.b{right:-14px;top:46px;border-left:4px solid var(--ride)}
+.chip.c{right:34px;bottom:-18px;border-left:4px solid var(--swim)}
+
+/* sections */
+section{padding:88px 0}
+h2{font-size:clamp(28px,3.6vw,42px);line-height:1.12;font-weight:800;letter-spacing:-.03em;max-width:17em}
+.sub{margin-top:14px;color:var(--muted);font-size:18px;max-width:36em}
+
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:48px;border-top:1px solid var(--line)}
+.step{padding:30px 32px 0 0}
+.step + .step{padding-left:32px;border-left:1px solid var(--line)}
+.step .n{font-size:44px;font-weight:800;letter-spacing:-.04em;color:var(--blue)}
+.step h3{font-size:20px;margin:6px 0 8px;letter-spacing:-.01em}
+.step p{color:var(--muted);font-size:16px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:rgba(30,136,229,.12);padding:2px 7px;border-radius:6px}
+
+.features{background:var(--surface);border-block:1px solid var(--line)}
+.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);column-gap:64px;margin-top:40px}
+.feat{display:grid;grid-template-columns:44px 1fr;gap:18px;padding:26px 0;border-bottom:1px solid var(--line)}
+.feat .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:rgba(30,136,229,.12)}
+.feat h3{font-size:18px;letter-spacing:-.01em;margin-bottom:4px}
+.feat p{color:var(--muted);font-size:16px}
+.feat.new .ic{background:rgba(251,140,0,.18)}
+.tag{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--ride);color:#1b1100;font-size:12px;font-weight:700;vertical-align:2px}
+
+.privacy{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.ledger{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:8px 26px}
+.ledger div{display:flex;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:1px solid var(--line);font-size:16px}
+.ledger div:last-child{border-bottom:0}
+.ledger span:first-child{color:var(--muted)}
+.ledger span:last-child{font-weight:600;text-align:right}
+
+.cta{background:var(--hero);color:var(--hero-ink);text-align:left}
+.cta .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:32px}
+.cta p{color:var(--hero-muted);margin-top:10px;font-size:18px}
+footer{padding:34px 0;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+footer a{text-decoration:none;border-bottom:1px solid var(--line)}
+footer a:hover{color:var(--blue)}
+
+@media (max-width:900px){
+  .hero-grid,.privacy{grid-template-columns:1fr}
+  .hero-grid{padding:32px 0 80px}
+  .route{max-width:520px}
+  .chip.a{left:-6px}.chip.b{right:-6px}
+  .steps{grid-template-columns:1fr}
+  .step,.step + .step{padding:26px 0;border-left:0;border-bottom:1px solid var(--line)}
+  .feat-grid{grid-template-columns:1fr}
+  .nav-links{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .trace{animation:none;stroke-dashoffset:0}
+  html{scroll-behavior:auto}
+  .btn{transition:none}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav aria-label="Main">
+      <a class="brand" href="#top"><img src="favicon.ico" alt="" width="30" height="30">Strava Offline Dashboard</a>
+      <div class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/max977/strava_offline">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="hero-grid" id="top">
+      <div>
+        <h1>Your Strava history, explored on your own machine.</h1>
+        <p class="lead">Drop in your Strava export and see every route, personal best and yearly trend in seconds. It runs in a single HTML file, and your data never leaves the browser.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="strava_offline.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Open the live demo
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/max977/strava_offline">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub
+          </a>
+        </div>
+        <p class="fine">The demo is the full app. Load your own <code>activities.csv</code> to try it.</p>
+      </div>
+
+      <div class="route" role="img" aria-label="Illustration of a run, a ride and a swim route being drawn on a map">
+        <svg viewBox="0 0 520 430" aria-hidden="true">
+          <path class="trace" pathLength="1" stroke="#e53935" d="M60 330 C 90 250, 150 290, 190 220 S 270 120, 330 150 S 420 230, 460 130"/>
+          <path class="trace t2" pathLength="1" stroke="#fb8c00" d="M50 150 C 120 70, 190 110, 240 190 S 330 330, 400 300 S 470 250, 470 330"/>
+          <path class="trace t3" pathLength="1" stroke="#1e88e5" d="M110 390 C 150 340, 210 380, 260 340 S 340 260, 380 380"/>
+          <circle cx="60" cy="330" r="7" fill="#e53935"/><circle cx="460" cy="130" r="7" fill="#fff" stroke="#e53935" stroke-width="4"/>
+          <circle cx="50" cy="150" r="7" fill="#fb8c00"/><circle cx="470" cy="330" r="7" fill="#fff" stroke="#fb8c00" stroke-width="4"/>
+          <circle cx="110" cy="390" r="7" fill="#1e88e5"/><circle cx="380" cy="380" r="7" fill="#fff" stroke="#1e88e5" stroke-width="4"/>
+        </svg>
+        <div class="chip a"><b>42.2 km</b><span>Longest run</span></div>
+        <div class="chip b"><b>28.4 km/h</b><span>Fastest ride</span></div>
+        <div class="chip c"><b>1,284</b><span>Activities loaded</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="how">
+    <div class="wrap">
+      <h2>From Strava export to insights in three steps</h2>
+      <p class="sub">No account, no sign-in and nothing to install.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="n">1</div>
+          <h3>Request your data from Strava</h3>
+          <p>In Strava’s settings, choose “Get Your Strava Data”. You’ll receive a download with <code>activities.csv</code> and an <code>activities</code> folder of GPX files.</p>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <h3>Load it into the dashboard</h3>
+          <p>Open the demo, pick the CSV and the GPX folder, then select Load &amp; Analyze. Compressed <code>.gpx.gz</code> files are handled automatically.</p>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <h3>Filter, explore and export</h3>
+          <p>Narrow by sport, dates or duration, click any chart to focus a month or year, then download the filtered activities as a CSV.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="wrap">
+      <h2>Everything Strava’s export is hiding</h2>
+      <div class="feat-grid">
+        <div class="feat new"><div class="ic" aria-hidden="true">📤</div><div><h3>Export filtered data as CSV<span class="tag">New</span></h3><p>Download exactly the activities you’re looking at, with every original column intact, ready for Excel, Sheets or pandas.</p></div></div>
+        <div class="feat"><div class="ic" aria-hidden="true">🗺️</div><div><h3>Interactive route map</h3><p>Click any activity or personal best to see its route, colored by sport, on an OpenStreetMap base.</p></div></div>
+        <div class="feat"><div class="ic" aria-hidden="true">🎯</div><div><h3>Personal bests</h3><p>Fastest speed and longest distance for runs, rides and swims, recalculated for whatever you’ve filtered.</p></div></div>
+        <div class="feat"><div class="ic" aria-hidden="true">📈</div><div><h3>Monthly and yearly charts</h3><p>Distance, activity counts, sport mix and average speed over time, with hover details.</p></div></div>
+        <div class="feat"><div class="ic" aria-hidden="true">🖱️</div><div><h3>Click-to-filter charts</h3><p>Select a bar or point to narrow the whole dashboard to that month or year in one click.</p></div></div>
+        <div class="feat"><div class="ic" aria-hidden="true">⚡</div><div><h3>Fast on big histories</h3><p>Parsing, decompression and charting all happen in your browser, even with thousands of activities.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap privacy">
+      <div>
+        <h2>Private by design</h2>
+        <p class="sub">The dashboard is one static file. There’s no backend to send your training log to, and no analytics watching you use it.</p>
+      </div>
+      <div class="ledger" role="table" aria-label="What happens to your data">
+        <div role="row"><span>Your CSV and GPX files</span><span>Read locally in your browser</span></div>
+        <div role="row"><span>Uploads to a server</span><span>None</span></div>
+        <div role="row"><span>Tracking or telemetry</span><span>None</span></div>
+        <div role="row"><span>Saved after you close the tab</span><span>Nothing</span></div>
+        <div role="row"><span>Needs the internet</span><span>Only for map tiles</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="cta">
+  <div class="wrap">
+    <div>
+      <h2>Ready to look back at your miles?</h2>
+      <p>Open the demo and load your own export. It takes less than a minute.</p>
+    </div>
+    <a class="btn btn-primary" href="strava_offline.html">Open the live demo</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Strava Offline Dashboard · MIT License</span>
+    <span>Built with <a href="https://leafletjs.com/">Leaflet</a>, <a href="https://www.chartjs.org/">Chart.js</a>, <a href="https://github.com/nodeca/pako">Pako</a> and <a href="https://www.openstreetmap.org/">OpenStreetMap</a>. Not affiliated with Strava.</span>
+  </div>
+</footer>
+
+</body>
+</html>
